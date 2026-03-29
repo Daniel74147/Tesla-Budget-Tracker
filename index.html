@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tesla Model Y — Savings Tracker</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tesla Savings">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --card: #16161f;
+    --border: #1e1e2e;
+    --red: #e82127;
+    --red-glow: rgba(232,33,39,0.25);
+    --green: #00d4a0;
+    --green-glow: rgba(0,212,160,0.3);
+    --text: #f0f0f5;
+    --muted: #6b6b7e;
+    --accent: #ffffff;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 20px 60px;
+    overflow-x: hidden;
+  }
+  body::before {
+    content:'';
+    position:fixed; top:-200px; left:50%; transform:translateX(-50%);
+    width:800px; height:400px;
+    background:radial-gradient(ellipse, rgba(232,33,39,0.06) 0%, transparent 70%);
+    pointer-events:none; z-index:0;
+  }
+  .wrapper { max-width:720px; width:100%; position:relative; z-index:1; }
+
+  .header { text-align:center; margin-bottom:32px; animation:fadeDown 0.7s ease both; }
+  .tesla-t { margin-bottom:12px; }
+  .tesla-t svg { width:36px; filter:drop-shadow(0 0 12px var(--red-glow)); }
+  .header h1 { font-size:34px; font-weight:700; letter-spacing:5px; text-transform:uppercase; color:var(--accent); line-height:1; margin-bottom:5px; }
+  .header h1 span { color:var(--red); }
+  .header p { font-size:11px; color:var(--muted); letter-spacing:3px; text-transform:uppercase; font-family:'Share Tech Mono',monospace; }
+
+  .scene-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius:18px;
+    padding: 28px 20px 20px;
+    margin-bottom:22px;
+    position:relative;
+    overflow:hidden;
+    animation: fadeUp 0.7s 0.1s ease both;
+  }
+  .scene-card::before {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(135deg, rgba(0,212,160,0.025) 0%, transparent 50%, rgba(232,33,39,0.025) 100%);
+    pointer-events:none;
+  }
+  .scene-title {
+    font-size:10px; letter-spacing:3px; color:var(--muted);
+    text-transform:uppercase; font-family:'Share Tech Mono',monospace;
+    margin-bottom:16px; text-align:center;
+  }
+
+  .scene-svg-wrap { position:relative; }
+  .scene-svg-wrap svg { width:100%; height:auto; display:block; }
+
+  .charge-label {
+    text-align:center; margin-top:14px;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .charge-pct {
+    font-size:36px; font-weight:700; color:var(--green);
+    font-family:'Share Tech Mono',monospace;
+    text-shadow: 0 0 20px var(--green-glow);
+    transition: all 0.5s ease; line-height:1;
+  }
+  .charge-pct.done { color:var(--red); text-shadow: 0 0 20px var(--red-glow); }
+  .bolt-anim { font-size:26px; opacity:0; transition:opacity 0.4s; animation:none; }
+  .bolt-anim.active { opacity:1; animation:pulseBolt 1.1s ease-in-out infinite; }
+  @keyframes pulseBolt { 0%,100%{transform:scale(1);opacity:.7} 50%{transform:scale(1.3);opacity:1} }
+  .charge-status { font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; font-family:'Share Tech Mono',monospace; margin-top:5px; text-align:center; }
+
+  .stats-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:11px; margin-bottom:20px; animation:fadeUp 0.7s 0.2s ease both; }
+  .stat-card { background:var(--card); border:1px solid var(--border); border-radius:11px; padding:15px; text-align:center; transition:border-color 0.3s,transform 0.2s; }
+  .stat-card:hover { border-color:rgba(0,212,160,0.3); transform:translateY(-2px); }
+  .stat-card.hi { border-color:rgba(0,212,160,0.35); background:linear-gradient(135deg,rgba(0,212,160,0.06),var(--card)); }
+  .stat-label { font-size:10px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; font-family:'Share Tech Mono',monospace; margin-bottom:6px; display:block; }
+  .stat-value { font-size:21px; font-weight:700; color:var(--accent); transition:all 0.4s; }
+  .stat-card.hi .stat-value { color:var(--green); text-shadow:0 0 12px var(--green-glow); }
+
+  .input-section { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:22px; margin-bottom:18px; animation:fadeUp 0.7s 0.3s ease both; }
+  .input-section h2 { font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; font-family:'Share Tech Mono',monospace; margin-bottom:14px; }
+  .input-row { display:flex; gap:11px; align-items:flex-end; flex-wrap:wrap; }
+  .input-group { flex:1; min-width:140px; }
+  .input-group label { display:block; font-size:10px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; font-family:'Share Tech Mono',monospace; margin-bottom:6px; }
+  .input-group input { width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:10px 12px; color:var(--accent); font-family:'Share Tech Mono',monospace; font-size:16px; outline:none; transition:border-color 0.3s,box-shadow 0.3s; }
+  .input-group input:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(0,212,160,0.1); }
+  .quick-add { margin-top:12px; display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
+  .quick-label { font-size:10px; color:var(--muted); font-family:'Share Tech Mono',monospace; letter-spacing:1px; text-transform:uppercase; }
+  .quick-btn { background:var(--bg); border:1px solid var(--border); color:var(--muted); padding:5px 12px; border-radius:6px; font-family:'Share Tech Mono',monospace; font-size:12px; cursor:pointer; transition:all 0.2s; }
+  .quick-btn:hover { border-color:var(--green); color:var(--green); }
+  .btn-charge { background:var(--green); color:#000; border:none; border-radius:8px; padding:10px 24px; font-family:'Rajdhani',sans-serif; font-size:15px; font-weight:700; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all 0.3s; white-space:nowrap; box-shadow:0 4px 18px var(--green-glow); }
+  .btn-charge:hover { background:#00f0b8; box-shadow:0 6px 26px rgba(0,212,160,0.45); transform:translateY(-1px); }
+
+  .log-section { animation:fadeUp 0.7s 0.4s ease both; }
+  .log-section h2 { font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; font-family:'Share Tech Mono',monospace; margin-bottom:11px; }
+  .log-list { display:flex; flex-direction:column; gap:6px; max-height:185px; overflow-y:auto; }
+  .log-list::-webkit-scrollbar { width:3px; }
+  .log-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+  .log-item { display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--border); border-radius:7px; padding:8px 12px; animation:slideIn 0.3s ease both; }
+  .log-date { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--muted); }
+  .log-note { font-size:13px; color:var(--text); flex:1; padding:0 11px; }
+  .log-amount { font-family:'Share Tech Mono',monospace; font-size:13px; font-weight:600; color:#4ade80; }
+  .log-amount.neg { color:var(--red); }
+  .empty-log { text-align:center; color:var(--muted); font-family:'Share Tech Mono',monospace; font-size:12px; padding:16px; letter-spacing:1px; }
+
+  .toast { position:fixed; bottom:26px; right:26px; background:var(--green); color:#000; padding:12px 18px; border-radius:10px; font-size:13px; font-weight:700; letter-spacing:1px; box-shadow:0 8px 28px var(--green-glow); transform:translateX(120%); transition:transform 0.4s cubic-bezier(0.4,0,0.2,1); z-index:100; }
+  .toast.err { background:var(--red); color:white; box-shadow:0 8px 28px var(--red-glow); }
+  .toast.show { transform:translateX(0); }
+
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-18px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+
+  /* Energy flow along cable */
+  @keyframes energyFlow {
+    from { stroke-dashoffset: 40; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  /* Spark particles */
+  @keyframes sparkFly {
+    0% { opacity:1; transform:translate(0,0) scale(1); }
+    100% { opacity:0; transform:translate(var(--dx),var(--dy)) scale(0); }
+  }
+  .spark-particle {
+    position:absolute; border-radius:50%; pointer-events:none;
+    animation: sparkFly 0.7s ease-out forwards;
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="header">
+    <div class="tesla-t">
+      <svg viewBox="0 0 86 100" xmlns="http://www.w3.org/2000/svg" fill="#e82127">
+        <path d="M0.5 0.5C14.5 0.5 24.7 4.7 28.5 13.5H57.5C61.3 4.7 71.5 0.5 85.5 0.5V13.5H57.5L43 99.5L28.5 13.5H0.5V0.5Z"/>
+      </svg>
+    </div>
+    <h1>Model <span>Y</span></h1>
+    <p>Supercharge Your Savings</p>
+  </div>
+
+  <div class="scene-card">
+    <div class="scene-title">— Supercharger Station —</div>
+    <div class="scene-svg-wrap" id="sceneWrap">
+      <svg id="mainSVG" viewBox="0 0 700 310" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#222238"/>
+            <stop offset="100%" stop-color="#0f0f1c"/>
+          </linearGradient>
+          <linearGradient id="battGradFill" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#007a55"/>
+            <stop offset="45%" stop-color="#00d4a0"/>
+            <stop offset="100%" stop-color="#00ffcc"/>
+          </linearGradient>
+          <linearGradient id="scGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#252538"/>
+            <stop offset="100%" stop-color="#0d0d1a"/>
+          </linearGradient>
+          <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="bigGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="6" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <clipPath id="battClip">
+            <rect x="375" y="258" width="274" height="18" rx="4"/>
+          </clipPath>
+        </defs>
+
+        <!-- Ground -->
+        <line x1="30" y1="285" x2="670" y2="285" stroke="#1a1a2a" stroke-width="2"/>
+
+        <!-- ===== SUPERCHARGER ===== -->
+        <!-- Base platform -->
+        <rect x="22" y="250" width="98" height="10" rx="4" fill="#0d0d1a" stroke="#1e1e2e" stroke-width="1"/>
+        <rect x="18" y="258" width="106" height="8" rx="3" fill="#0a0a12" stroke="#181828" stroke-width="1"/>
+        <!-- Pole -->
+        <rect x="64" y="130" width="14" height="125" rx="4" fill="#151525" stroke="#1e1e2e" stroke-width="1"/>
+        <!-- Main cabinet -->
+        <rect x="28" y="78" width="86" height="175" rx="12" fill="url(#scGrad)" stroke="#252535" stroke-width="1.5"/>
+        <!-- Top cap -->
+        <rect x="28" y="78" width="86" height="14" rx="10" fill="#202030"/>
+        <!-- Screen bezel -->
+        <rect x="36" y="102" width="70" height="48" rx="6" fill="#080810" stroke="#1a1a2a" stroke-width="1"/>
+        <!-- Screen content -->
+        <text x="71" y="120" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="9" fill="#e82127" letter-spacing="2" font-weight="bold">TESLA</text>
+        <text id="kwTxt" x="71" y="134" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="11" fill="#6b6b7e">250 kW</text>
+        <text x="71" y="144" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="7" fill="#383848" letter-spacing="1">SUPERCHARGER</text>
+        <!-- Status LED -->
+        <circle id="ledDot" cx="71" cy="162" r="6" fill="#1a1a2a" stroke="#252535" stroke-width="1"/>
+        <!-- Port housing -->
+        <rect x="44" y="178" width="54" height="26" rx="7" fill="#111120" stroke="#1e1e2e" stroke-width="1"/>
+        <circle cx="71" cy="191" r="7" fill="#0a0a12" stroke="#252535" stroke-width="1.5"/>
+        <!-- V3 badge -->
+        <rect x="34" y="218" width="28" height="14" rx="4" fill="#e82127" opacity="0.9"/>
+        <text x="48" y="228" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="8" fill="white" font-weight="bold">V3</text>
+        <!-- Charger label -->
+        <text x="71" y="242" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="6.5" fill="#2a2a3a" letter-spacing="1">DC FAST</text>
+
+        <!-- ===== CABLE ===== -->
+        <!-- Rubber outer cable -->
+        <path d="M124 191 C175 191, 210 232, 318 226" stroke="#0f0f1c" stroke-width="14" fill="none" stroke-linecap="round"/>
+        <path d="M124 191 C175 191, 210 232, 318 226" stroke="#1a1a2a" stroke-width="11" fill="none" stroke-linecap="round"/>
+        <!-- Cable ribbing -->
+        <path d="M124 191 C175 191, 210 232, 318 226" stroke="#111120" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="4 6" opacity="0.5"/>
+        <!-- Energy flow inside cable -->
+        <path id="energyCable" d="M124 191 C175 191, 210 232, 318 226"
+          stroke="#00d4a0" stroke-width="3.5" fill="none" stroke-linecap="round"
+          stroke-dasharray="10 8" opacity="0"
+          style="transition:opacity 0.5s"/>
+        <!-- Connector plug -->
+        <rect id="plug" x="310" y="216" width="36" height="22" rx="6" fill="#111120" stroke="#252535" stroke-width="1.5"/>
+        <text x="328" y="230" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="6.5" fill="#383848" id="plugTxt">DC</text>
+
+        <!-- ===== CAR REAR VIEW ===== -->
+        <!-- Shadow -->
+        <ellipse cx="515" cy="280" rx="175" ry="9" fill="rgba(0,0,0,0.5)"/>
+        <!-- Rear bumper -->
+        <rect x="356" y="254" width="318" height="28" rx="9" fill="#0d0d18" stroke="#1a1a28" stroke-width="1"/>
+        <!-- Main body -->
+        <path d="M362 248 L362 128 Q364 86 435 70 Q480 58 515 56 Q550 58 595 70 Q666 86 668 128 L668 248 Z" fill="url(#bodyGrad)" stroke="#1e1e2e" stroke-width="1.5"/>
+        <!-- Roof -->
+        <path d="M435 70 Q480 46 515 44 Q550 46 595 70" fill="none" stroke="#1e1e2e" stroke-width="1"/>
+        <!-- Rear windshield -->
+        <path d="M440 71 Q480 50 515 47 Q550 50 590 71 L576 118 L515 115 L454 118 Z" fill="#080e1a" stroke="#111825" stroke-width="1"/>
+        <!-- Trunk line -->
+        <line x1="380" y1="128" x2="650" y2="128" stroke="#111" stroke-width="2.5"/>
+        <!-- Rear light bar full width -->
+        <rect x="364" y="145" width="302" height="16" rx="5" fill="#14000a" stroke="#200010" stroke-width="1"/>
+        <rect id="tleft" x="366" y="147" width="88" height="12" rx="4" fill="#300015" opacity="0.5"/>
+        <rect id="tright" x="580" y="147" width="84" height="12" rx="4" fill="#300015" opacity="0.5"/>
+        <!-- Center brake light -->
+        <rect x="490" y="147" width="50" height="12" rx="4" fill="#200010" id="tCenter"/>
+        <!-- Tesla T rear -->
+        <text x="515" y="143" text-anchor="middle" font-family="'Rajdhani',sans-serif" font-size="11" font-weight="700" fill="#404055" letter-spacing="2">T</text>
+        <!-- Door seam -->
+        <line x1="515" y1="128" x2="515" y2="252" stroke="#0a0a14" stroke-width="2"/>
+        <!-- Door handles -->
+        <rect x="432" y="188" width="32" height="9" rx="4.5" fill="#1e1e2e"/>
+        <rect x="566" y="188" width="32" height="9" rx="4.5" fill="#1e1e2e"/>
+        <!-- Charge port (rear right) -->
+        <circle id="cport" cx="654" cy="175" r="9" fill="#0a0a12" stroke="#1e1e2e" stroke-width="2"/>
+        <circle id="cportIn" cx="654" cy="175" r="4.5" fill="#080810"/>
+
+        <!-- ===== BATTERY PACK ===== -->
+        <!-- Housing -->
+        <rect x="373" y="256" width="278" height="26" rx="7" fill="#0d0d1a" stroke="#1a1a2a" stroke-width="1.5"/>
+        <!-- Empty cells bg -->
+        <rect x="375" y="258" width="274" height="18" rx="4" fill="#090910"/>
+        <!-- Fill (animated width) -->
+        <rect id="battFill" x="375" y="258" width="0" height="18" rx="4"
+          fill="url(#battGradFill)" clip-path="url(#battClip)"
+          filter="url(#softGlow)" style="transition:width 0.8s cubic-bezier(0.4,0,0.2,1)"/>
+        <!-- Segment dividers -->
+        <line x1="443" y1="258" x2="443" y2="276" stroke="#090910" stroke-width="2" opacity="0.7"/>
+        <line x1="512" y1="258" x2="512" y2="276" stroke="#090910" stroke-width="2" opacity="0.7"/>
+        <line x1="580" y1="258" x2="580" y2="276" stroke="#090910" stroke-width="2" opacity="0.7"/>
+        <!-- Terminal nub -->
+        <rect x="645" y="262" width="8" height="10" rx="2" fill="#1a1a2a"/>
+        <!-- BATTERY text -->
+        <text id="battTxt" x="512" y="270" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="7.5" fill="rgba(255,255,255,0.25)" letter-spacing="1">BATTERY</text>
+
+        <!-- ===== OBC BOX ===== -->
+        <rect id="obcBox" x="316" y="202" width="62" height="36" rx="6"
+          fill="#0d0d1a" stroke="#1a1a2a" stroke-width="1.5"/>
+        <text x="347" y="215" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="6.5" fill="#383848" id="obcL1">ON-BOARD</text>
+        <text x="347" y="226" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="6.5" fill="#383848" id="obcL2">CHARGER</text>
+        <!-- OBC → battery wire -->
+        <path id="obcWire" d="M347 238 L347 258 L380 267"
+          stroke="#00d4a0" stroke-width="2.5" fill="none"
+          stroke-dasharray="6 5" opacity="0" style="transition:opacity 0.5s"/>
+
+        <!-- Big bolt (shows at 100%) -->
+        <text id="bigBolt" x="515" y="185" text-anchor="middle" font-size="28" fill="#00d4a0" opacity="0" filter="url(#bigGlow)" style="transition:opacity 0.4s">⚡</text>
+
+        <!-- Animated charge particles along cable (JS controlled) -->
+        <circle id="cp1" cx="124" cy="191" r="4" fill="#00d4a0" opacity="0" filter="url(#softGlow)"/>
+        <circle id="cp2" cx="124" cy="191" r="3" fill="#00ffcc" opacity="0" filter="url(#softGlow)"/>
+        <circle id="cp3" cx="124" cy="191" r="3" fill="#00d4a0" opacity="0" filter="url(#softGlow)"/>
+      </svg>
+    </div>
+
+    <div class="charge-label">
+      <span class="bolt-anim" id="bolt1">⚡</span>
+      <span class="charge-pct" id="pctDisplay">0%</span>
+      <span class="bolt-anim" id="bolt2">⚡</span>
+    </div>
+    <div class="charge-status" id="statusMsg">PLUG IN AND START SAVING</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card hi"><span class="stat-label">Saved</span><div class="stat-value" id="savedVal">$0</div></div>
+    <div class="stat-card"><span class="stat-label">Target</span><div class="stat-value">$5,000</div></div>
+    <div class="stat-card"><span class="stat-label">Remaining</span><div class="stat-value" id="remainVal">$5,000</div></div>
+  </div>
+
+  <div class="input-section">
+    <h2>— Add Savings</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Amount ($)</label>
+        <input type="number" id="amtIn" placeholder="500">
+      </div>
+      <div class="input-group">
+        <label>Note (optional)</label>
+        <input type="text" id="noteIn" placeholder="Tax refund, paycheck...">
+      </div>
+      <button class="btn-charge" onclick="addSavings()">CHARGE</button>
+    </div>
+    <div class="quick-add">
+      <span class="quick-label">Quick:</span>
+      <button class="quick-btn" onclick="qa(50)">+$50</button>
+      <button class="quick-btn" onclick="qa(100)">+$100</button>
+      <button class="quick-btn" onclick="qa(250)">+$250</button>
+      <button class="quick-btn" onclick="qa(500)">+$500</button>
+    </div>
+  </div>
+
+  <div class="log-section">
+    <h2>— Transaction Log</h2>
+    <div class="log-list" id="logList">
+      <div class="empty-log">No deposits yet — start charging!</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const TARGET = 5000;
+  const BATT_W = 274;
+  let saved = 0, log = [], animFrame = null, particleT = 0;
+
+  // Cable path points for particle animation
+  function getCablePoint(t) {
+    // Cubic bezier: P0=124,191  P1=175,191  P2=210,232  P3=318,226
+    const p0={x:124,y:191}, p1={x:175,y:191}, p2={x:210,y:232}, p3={x:318,y:226};
+    const mt=1-t;
+    return {
+      x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x,
+      y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y
+    };
+  }
+
+  let particles = [{el:'cp1',t:0},{el:'cp2',t:0.33},{el:'cp3',t:0.66}];
+  let charging = false, animRunning = false;
+
+  function startParticles() {
+    if (animRunning) return;
+    animRunning = true;
+    function frame() {
+      if (!charging) { animRunning = false; return; }
+      particles.forEach((p,i) => {
+        p.t = (p.t + 0.012) % 1;
+        const pos = getCablePoint(p.t);
+        const el = document.getElementById(p.el);
+        el.setAttribute('cx', pos.x);
+        el.setAttribute('cy', pos.y);
+        el.setAttribute('opacity', p.t > 0.9 ? (1-p.t)*10 : (p.t < 0.1 ? p.t*10 : 1));
+      });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function setCharging(on) {
+    charging = on;
+    const ec = document.getElementById('energyCable');
+    const led = document.getElementById('ledDot');
+    const b1 = document.getElementById('bolt1');
+    const b2 = document.getElementById('bolt2');
+    const bigBolt = document.getElementById('bigBolt');
+    const obcWire = document.getElementById('obcWire');
+    const obcL1 = document.getElementById('obcL1');
+    const obcL2 = document.getElementById('obcL2');
+    const obcBox = document.getElementById('obcBox');
+    const plug = document.getElementById('plug');
+    const plugTxt = document.getElementById('plugTxt');
+    const cport = document.getElementById('cport');
+    const cportIn = document.getElementById('cportIn');
+    const tleft = document.getElementById('tleft');
+    const tright = document.getElementById('tright');
+    const tcenter = document.getElementById('tCenter');
+    const kwTxt = document.getElementById('kwTxt');
+    const battTxt = document.getElementById('battTxt');
+
+    if (on) {
+      ec.style.opacity = '1';
+      ec.style.animation = 'energyFlow 0.4s linear infinite';
+      led.setAttribute('fill','#00d4a0'); led.setAttribute('filter','url(#softGlow)');
+      b1.classList.add('active'); b2.classList.add('active');
+      obcWire.style.opacity = '1';
+      obcL1.setAttribute('fill','#00d4a0'); obcL2.setAttribute('fill','#00d4a0');
+      obcBox.setAttribute('stroke','#00d4a0'); obcBox.setAttribute('stroke-opacity','1');
+      plug.setAttribute('stroke','#00d4a0');
+      plugTxt.setAttribute('fill','#00d4a0');
+      cport.setAttribute('stroke','#00d4a0');
+      cportIn.setAttribute('fill','#00d4a0');
+      tleft.setAttribute('fill','#e82127'); tleft.style.opacity='1';
+      tright.setAttribute('fill','#e82127'); tright.style.opacity='1';
+      tcenter.setAttribute('fill','#e82127');
+      kwTxt.setAttribute('fill','#00d4a0');
+      battTxt.setAttribute('fill','rgba(0,212,160,0.5)');
+      // show particles
+      particles.forEach(p => document.getElementById(p.el).setAttribute('opacity','1'));
+      startParticles();
+    } else {
+      ec.style.opacity = '0'; ec.style.animation = 'none';
+      led.setAttribute('fill','#1a1a2a'); led.removeAttribute('filter');
+      b1.classList.remove('active'); b2.classList.remove('active');
+      bigBolt.style.opacity = '0';
+      obcWire.style.opacity = '0';
+      obcL1.setAttribute('fill','#383848'); obcL2.setAttribute('fill','#383848');
+      obcBox.setAttribute('stroke','#1a1a2a');
+      plug.setAttribute('stroke','#252535');
+      plugTxt.setAttribute('fill','#383848');
+      cport.setAttribute('stroke','#1e1e2e'); cportIn.setAttribute('fill','#080810');
+      tleft.setAttribute('fill','#300015'); tleft.style.opacity='0.5';
+      tright.setAttribute('fill','#300015'); tright.style.opacity='0.5';
+      tcenter.setAttribute('fill','#200010');
+      kwTxt.setAttribute('fill','#6b6b7e');
+      battTxt.setAttribute('fill','rgba(255,255,255,0.25)');
+      particles.forEach(p => document.getElementById(p.el).setAttribute('opacity','0'));
+    }
+  }
+
+  function fmt(n) { return '$'+n.toLocaleString('en-US',{minimumFractionDigits:0}); }
+
+  function updateUI() {
+    const pct = Math.min((saved/TARGET)*100,100);
+    const remain = Math.max(TARGET-saved,0);
+
+    document.getElementById('battFill').setAttribute('width', (pct/100)*BATT_W);
+    document.getElementById('pctDisplay').textContent = Math.round(pct)+'%';
+    document.getElementById('savedVal').textContent = fmt(saved);
+    document.getElementById('remainVal').textContent = fmt(remain);
+
+    const pctEl = document.getElementById('pctDisplay');
+    const statusEl = document.getElementById('statusMsg');
+
+    if (pct === 0) {
+      statusEl.textContent = 'PLUG IN AND START SAVING';
+      pctEl.classList.remove('done'); setCharging(false);
+    } else if (pct < 25) {
+      statusEl.textContent = 'CHARGING... KEEP GOING';
+      pctEl.classList.remove('done'); setCharging(true);
+    } else if (pct < 50) {
+      statusEl.textContent = '25% CHARGED — NICE PROGRESS!';
+      setCharging(true);
+    } else if (pct < 75) {
+      statusEl.textContent = 'HALFWAY THERE — YOU\'RE CRUSHING IT!';
+      setCharging(true);
+    } else if (pct < 100) {
+      statusEl.textContent = 'ALMOST FULL — SO CLOSE!';
+      setCharging(true);
+    } else {
+      statusEl.textContent = '⚡ FULLY CHARGED — GO BUY THAT TESLA! ⚡';
+      pctEl.classList.add('done');
+      setCharging(false);
+      document.getElementById('bigBolt').style.opacity = '0.9';
+      spawnSparks();
+    }
+  }
+
+  function spawnSparks() {
+    const wrap = document.getElementById('sceneWrap');
+    for (let i=0; i<20; i++) {
+      setTimeout(() => {
+        const s = document.createElement('div');
+        s.className = 'spark-particle';
+        const x = 35+Math.random()*55, y = 20+Math.random()*70;
+        const dx=(Math.random()-0.5)*80+'px', dy=(Math.random()-0.5)*60+'px';
+        const col = Math.random()>0.4 ? '#00d4a0' : '#e82127';
+        const sz = 3+Math.random()*5;
+        s.style.cssText=`left:${x}%;top:${y}%;--dx:${dx};--dy:${dy};width:${sz}px;height:${sz}px;background:${col};`;
+        wrap.appendChild(s);
+        setTimeout(()=>s.remove(), 800);
+      }, i*55);
+    }
+  }
+
+  function addSavings() {
+    const a = parseFloat(document.getElementById('amtIn').value);
+    if (isNaN(a)||a===0) { showToast('Enter a valid amount!',true); return; }
+    const prevPct = (saved/TARGET)*100;
+    saved = Math.max(0, saved+a);
+    const newPct = (saved/TARGET)*100;
+    const note = document.getElementById('noteIn').value.trim() || (a>0?'Deposit':'Withdrawal');
+    pushLog(a, note);
+    updateUI();
+    [25,50,75,100].forEach(m => {
+      if (prevPct<m && newPct>=m) showToast(m===100?'⚡ FULLY CHARGED! Time to buy!':'⚡ '+m+'% charged!', false);
+    });
+    document.getElementById('amtIn').value='';
+    document.getElementById('noteIn').value='';
+  }
+
+  function qa(n) { document.getElementById('amtIn').value=n; document.getElementById('noteIn').value=''; addSavings(); }
+
+  function pushLog(amount, note) {
+    const d=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    log.unshift({amount,note,date:d});
+    const list=document.getElementById('logList');
+    list.innerHTML='';
+    log.slice(0,20).forEach(e=>{
+      const cls=e.amount>=0?'':' neg', sign=e.amount>=0?'+':'';
+      const item=document.createElement('div');
+      item.className='log-item';
+      item.innerHTML=`<span class="log-date">${e.date}</span><span class="log-note">${e.note}</span><span class="log-amount${cls}">${sign}${fmt(e.amount)}</span>`;
+      list.appendChild(item);
+    });
+  }
+
+  function showToast(msg,isErr) {
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.className='toast'+(isErr?' err':'')+' show';
+    setTimeout(()=>t.classList.remove('show'),3200);
+  }
+
+  document.getElementById('amtIn').addEventListener('keydown',e=>{ if(e.key==='Enter') addSavings(); });
+  document.getElementById('noteIn').addEventListener('keydown',e=>{ if(e.key==='Enter') addSavings(); });
+
+  updateUI();
+</script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .then(reg => console.log('SW registered'))
+        .catch(err => console.log('SW failed:', err));
+    });
+  }
+</script>
+</body>
+</html>
